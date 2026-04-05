@@ -1,6 +1,13 @@
 let counter = 0;
 const uniqueId = () => ++counter;
 
+// setTimeout delays are clamped to a 32-bit signed integer by Node.js. Values
+// larger than this trigger a TimeoutOverflowWarning and are silently coerced
+// to 1ms, which causes the timer to fire immediately. Clamp delays ourselves
+// so oversized TTLs (e.g. from malformed mDNS records) don't break things.
+const MAX_TIMEOUT = 0x7fffffff;
+const clampDelay = delay => (delay > MAX_TIMEOUT ? MAX_TIMEOUT : delay);
+
 
 /**
  * TimerContainer is a convenience wrapper for setting/clearing timers
@@ -78,7 +85,7 @@ class TimerContainer {
       // (fn could set another timer with the same id, screwing everything up)
       delete this._timers[id];
       fn.call(this._context);
-    }, delay);
+    }, clampDelay(delay));
   }
 
   /**
@@ -107,7 +114,7 @@ class TimerContainer {
       // (fn could set another timer with the same id)
       delete this._lazyTimers[id];
       if (Date.now() < finish) fn.call(this._context);
-    }, delay);
+    }, clampDelay(delay));
   }
 
   /**
